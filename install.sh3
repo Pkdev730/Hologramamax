@@ -145,8 +145,9 @@ while true; do
     }
 
     echo -e "${CYAN}┌── Bypass reina ────────────────────────┐${NC}"
-    echo -e "  [1] Auxílio / Preparar Injeção"
+    echo -e "  [1] Auxílio / Limpar Shaders"
     echo -e "  [2] Injetar Holograma (Rosa/Branco/Verde)"
+    echo -e "  [3] Bypass Proteção (Escudo Anti-Ban)"
     echo -e "${CYAN}└────────────────────────────────────────┘${NC}"
     echo -e "\n  [0] Sair e Restaurar Originais"
     echo -n "  » Selecione: "
@@ -170,7 +171,7 @@ while true; do
             ;;
 
         1)
-            echo -e "\n${CYAN}[*] Executando Auxílio...${NC}"
+            echo -e "\n${CYAN}[*] Executando Auxílio (Limpeza)...${NC}"
             adb shell "rm -f '${FF_ASSETS_DIR}/fileinfo'" >/dev/null 2>&1
             adb shell "rm -f '${FF_ASSETS_DIR}/optionalavatarres/fileinfo'" >/dev/null 2>&1
             adb shell "rm -f '${FF_ASSETS_DIR}/optionalavatarres/gameassetbundles/${SHADER_AVATAR}'" >/dev/null 2>&1
@@ -212,8 +213,6 @@ while true; do
                 if [ -z "$SRC_MOD" ]; then echo -e "${RED}[!] Pasta $NOME_COR não encontrada.${NC}"; sleep 3; continue; fi
                 
                 adb shell "rm -f ${FF_ASSETS_DIR}/gameassetbundles/shaders.*" >/dev/null 2>&1
-                
-                # Push cirúrgico: manda só os itens que importam, um por um
                 adb push "$SRC_MOD/gameassetbundles" "${FF_ASSETS_DIR}/" > /dev/null 2>&1
                 adb push "$SRC_MOD/optionalavatarres" "${FF_ASSETS_DIR}/" > /dev/null 2>&1
                 adb push "$SRC_MOD/fileinfo" "${FF_ASSETS_DIR}/" > /dev/null 2>&1
@@ -223,13 +222,39 @@ while true; do
             else
                 SRC_REMOVE=$(find "${TMP_DIR}/content" -type d -name "A REMOVE" -path "*HOLOGRAMA $NOME_COR*" | head -n 1)
                 if [ -n "$SRC_REMOVE" ]; then
-                    # O A REMOVE não tem lixo, então pode mandar o conteúdo todo
                     adb push "$SRC_REMOVE/." "${FF_ASSETS_DIR}/" > /dev/null 2>&1
                 fi
                 ESTADO[$COR_IDX]=0
                 echo -e "${GREEN}[+] Holograma $NOME_COR DESATIVADO!${NC}"
             fi
 
+            echo -e "${YELLOW}[!] Abra o Free Fire.${NC}"
+            rm -rf "$TMP_DIR"
+            ;;
+
+        3)
+            echo -e "\n${CYAN}[*] Injetando Bypass Proteção...${NC}"
+            
+            rm -rf "$TMP_DIR" && mkdir -p "$TMP_DIR/download"
+            curl -fL "$REMOTE_ZIP" -o "${TMP_DIR}/master.zip"
+            if [ $? -ne 0 ] || [ ! -s "${TMP_DIR}/master.zip" ]; then
+                echo -e "${RED}[!] Falha no download. Verifique a conexão.${NC}"
+                rm -rf "$TMP_DIR"; sleep 3; continue
+            fi
+
+            unzip -q -o "${TMP_DIR}/master.zip" -d "${TMP_DIR}/content"
+            
+            SRC_BYPASS=$(find "${TMP_DIR}/content" -type d -name "BYPASS PROTEÇÃO" | head -n 1)
+            if [ -z "$SRC_BYPASS" ]; then 
+                echo -e "${RED}[!] Pasta BYPASS PROTEÇÃO não encontrada.${NC}"; 
+                sleep 3; continue
+            fi
+            
+            adb push "$SRC_BYPASS/gameassetbundles" "${FF_ASSETS_DIR}/" > /dev/null 2>&1
+            adb push "$SRC_BYPASS/optionalavatarres" "${FF_ASSETS_DIR}/" > /dev/null 2>&1
+            adb push "$SRC_BYPASS/fileinfo" "${FF_ASSETS_DIR}/" > /dev/null 2>&1
+            
+            echo -e "${GREEN}[+] Bypass Proteção aplicado com sucesso!${NC}"
             echo -e "${YELLOW}[!] Abra o Free Fire.${NC}"
             rm -rf "$TMP_DIR"
             ;;
