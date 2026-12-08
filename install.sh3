@@ -244,5 +244,6 @@ while true; do
             ;;
     esac
 
-    read -r < /dev/tty
+    # Pausa final para o menu aparecer de novo sem precisar do Enter
+    sleep 2
 done
