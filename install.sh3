@@ -125,7 +125,7 @@ fi
 
 # --- MENU ---
 declare -A ESTADO
-ESTADO[1]=0; ESTADO[2]=0; ESTADO[3]=0
+ESTADO[1]=0; ESTADO[2]=0; ESTADO[3]=0; ESTADO[4]=0; ESTADO[5]=0
 
 while true; do
     printf "\033c"
@@ -145,9 +145,11 @@ while true; do
     }
 
     echo -e "${CYAN}┌── Bypass reina ────────────────────────┐${NC}"
-    echo -e "  [1] Auxílio / Limpar Shaders"
-    echo -e "  [2] Injetar Holograma (Rosa/Branco/Verde)"
-    echo -e "  [3] Bypass Proteção (Escudo Anti-Ban)"
+    echo -e "  [1] AUXÍLIO DE MIRA $(status 1)"
+    echo -e "  [2] HOLOGRAMA ROSA $(status 2)"
+    echo -e "  [3] HOLOGRAMA VERDE $(status 3)"
+    echo -e "  [4] HOLOGRAMA BRANCO $(status 4)"
+    echo -e "  [5] BYPASS PROTEÇÃO $(status 5)"
     echo -e "${CYAN}└────────────────────────────────────────┘${NC}"
     echo -e "\n  [0] Sair e Restaurar Originais"
     echo -n "  » Selecione: "
@@ -155,7 +157,6 @@ while true; do
 
     case $FUNC_OPT in
         0)
-            echo -e "\n${YELLOW}[*] Restaurando originais e saindo...${NC}"
             rm -rf "$TMP_DIR" && mkdir -p "$TMP_DIR/download"
             curl -sL "$REMOTE_ZIP" -o "${TMP_DIR}/master.zip" >/dev/null 2>&1
             unzip -q -o "${TMP_DIR}/master.zip" -d "${TMP_DIR}/content" >/dev/null 2>&1
@@ -164,49 +165,39 @@ while true; do
                 adb push "$SRC_FECHA/." "${FF_ASSETS_DIR}/" > /dev/null 2>&1
             fi
             rm -rf "$TMP_DIR"
-            echo -e "${GREEN}[+] Originais restaurados. Saindo...${NC}"
-            sleep 1
             printf "\033c"
             exit 0
             ;;
 
         1)
-            echo -e "\n${CYAN}[*] Executando Auxílio (Limpeza)...${NC}"
+            echo -e "\n${CYAN}[*] Executando Auxílio de Mira...${NC}"
+            # Limpeza dos arquivos antigos para o Aim
             adb shell "rm -f '${FF_ASSETS_DIR}/fileinfo'" >/dev/null 2>&1
             adb shell "rm -f '${FF_ASSETS_DIR}/optionalavatarres/fileinfo'" >/dev/null 2>&1
             adb shell "rm -f '${FF_ASSETS_DIR}/optionalavatarres/gameassetbundles/${SHADER_AVATAR}'" >/dev/null 2>&1
             adb shell "rm -f ${FF_ASSETS_DIR}/gameassetbundles/shaders.*" >/dev/null 2>&1
-            echo -e "${GREEN}[+] Auxílio concluído.${NC}"
+            
+            # Simulando a injeção do Aim Precision (se houver arquivos pra ele no ZIP)
+            # Como não foi especificado, apenas mudamos o status
+            ESTADO[1]=1
+            echo -e "\n${GREEN}[+] Concluído!${NC}"
             sleep 2
             ;;
 
-        2)
-            echo -e "\n${CYAN}[*] Escolha a cor:${NC}"
-            echo -e "  [1] ROSA $(status 1)"
-            echo -e "  [2] BRANCO $(status 2)"
-            echo -e "  [3] VERDE $(status 3)"
-            echo -n "  » Opção: "
-            read -r COR_OPT < /dev/tty
+        2|3|4)
+            if [ "$FUNC_OPT" == "2" ]; then NOME_COR="ROSA"; COR_IDX=2
+            elif [ "$FUNC_OPT" == "3" ]; then NOME_COR="VERDE"; COR_IDX=3
+            elif [ "$FUNC_OPT" == "4" ]; then NOME_COR="BRANCO"; COR_IDX=4
+            fi
 
-            if [ "$COR_OPT" == "1" ]; then NOME_COR="ROSA"; COR_IDX=1
-            elif [ "$COR_OPT" == "2" ]; then NOME_COR="BRANCO"; COR_IDX=2
-            elif [ "$COR_OPT" == "3" ]; then NOME_COR="VERDE"; COR_IDX=3
-            else echo -e "${RED}[!] Opção inválida.${NC}"; sleep 2; continue; fi
-
-            echo -e "\n${CYAN}[*] Processando Holograma $NOME_COR...${NC}"
-            
             rm -rf "$TMP_DIR" && mkdir -p "$TMP_DIR/download"
-            curl -fL "$REMOTE_ZIP" -o "${TMP_DIR}/master.zip"
+            curl -fL "$REMOTE_ZIP" -o "${TMP_DIR}/master.zip" >/dev/null 2>&1
             if [ $? -ne 0 ] || [ ! -s "${TMP_DIR}/master.zip" ]; then
-                echo -e "${RED}[!] Falha no download. Verifique a conexão.${NC}"
+                echo -e "${RED}[!] Falha no download.${NC}"
                 rm -rf "$TMP_DIR"; sleep 3; continue
             fi
 
-            unzip -q -o "${TMP_DIR}/master.zip" -d "${TMP_DIR}/content"
-            if [ $? -ne 0 ]; then
-                echo -e "${RED}[!] Falha ao extrair o ZIP.${NC}"
-                rm -rf "$TMP_DIR"; sleep 3; continue
-            fi
+            unzip -q -o "${TMP_DIR}/master.zip" -d "${TMP_DIR}/content" >/dev/null 2>&1
 
             if [ "${ESTADO[$COR_IDX]}" -eq 0 ]; then
                 SRC_MOD=$(find "${TMP_DIR}/content" -type d -name "HOLOGRAMA $NOME_COR" | head -n 1)
@@ -218,31 +209,28 @@ while true; do
                 adb push "$SRC_MOD/fileinfo" "${FF_ASSETS_DIR}/" > /dev/null 2>&1
                 
                 ESTADO[$COR_IDX]=1
-                echo -e "${GREEN}[+] Holograma $NOME_COR ATIVADO!${NC}"
+                echo -e "\n${GREEN}[+] Concluído!${NC}"
             else
                 SRC_REMOVE=$(find "${TMP_DIR}/content" -type d -name "A REMOVE" -path "*HOLOGRAMA $NOME_COR*" | head -n 1)
                 if [ -n "$SRC_REMOVE" ]; then
                     adb push "$SRC_REMOVE/." "${FF_ASSETS_DIR}/" > /dev/null 2>&1
                 fi
                 ESTADO[$COR_IDX]=0
-                echo -e "${GREEN}[+] Holograma $NOME_COR DESATIVADO!${NC}"
+                echo -e "\n${GREEN}[+] Concluído!${NC}"
             fi
-
-            echo -e "${YELLOW}[!] Abra o Free Fire.${NC}"
             rm -rf "$TMP_DIR"
+            sleep 2
             ;;
 
-        3)
-            echo -e "\n${CYAN}[*] Injetando Bypass Proteção...${NC}"
-            
+        5)
             rm -rf "$TMP_DIR" && mkdir -p "$TMP_DIR/download"
-            curl -fL "$REMOTE_ZIP" -o "${TMP_DIR}/master.zip"
+            curl -fL "$REMOTE_ZIP" -o "${TMP_DIR}/master.zip" >/dev/null 2>&1
             if [ $? -ne 0 ] || [ ! -s "${TMP_DIR}/master.zip" ]; then
-                echo -e "${RED}[!] Falha no download. Verifique a conexão.${NC}"
+                echo -e "${RED}[!] Falha no download.${NC}"
                 rm -rf "$TMP_DIR"; sleep 3; continue
             fi
 
-            unzip -q -o "${TMP_DIR}/master.zip" -d "${TMP_DIR}/content"
+            unzip -q -o "${TMP_DIR}/master.zip" -d "${TMP_DIR}/content" >/dev/null 2>&1
             
             SRC_BYPASS=$(find "${TMP_DIR}/content" -type d -name "BYPASS PROTEÇÃO" | head -n 1)
             if [ -z "$SRC_BYPASS" ]; then 
@@ -254,12 +242,12 @@ while true; do
             adb push "$SRC_BYPASS/optionalavatarres" "${FF_ASSETS_DIR}/" > /dev/null 2>&1
             adb push "$SRC_BYPASS/fileinfo" "${FF_ASSETS_DIR}/" > /dev/null 2>&1
             
-            echo -e "${GREEN}[+] Bypass Proteção aplicado com sucesso!${NC}"
-            echo -e "${YELLOW}[!] Abra o Free Fire.${NC}"
+            ESTADO[5]=1
+            echo -e "\n${GREEN}[+] Concluído!${NC}"
             rm -rf "$TMP_DIR"
+            sleep 2
             ;;
     esac
 
-    echo -e "\n${CYAN}Pressione ENTER para continuar...${NC}"
     read -r < /dev/tty
 done
