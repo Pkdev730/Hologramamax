@@ -126,15 +126,22 @@ fi
 # --- INJEÇÃO AUTOMÁTICA DO "QUANDO INJETA" ---
 echo -e "\n${CYAN}[*] Preparando base do jogo...${NC}"
 rm -rf "$TMP_DIR" && mkdir -p "$TMP_DIR/download"
-curl -sL "$REMOTE_ZIP" -o "${TMP_DIR}/master.zip" >/dev/null 2>&1
-unzip -q -o "${TMP_DIR}/master.zip" -d "${TMP_DIR}/content" >/dev/null 2>&1
+curl -fL "$REMOTE_ZIP" -o "${TMP_DIR}/master.zip"
+if [ $? -ne 0 ] || [ ! -s "${TMP_DIR}/master.zip" ]; then
+    echo -e "${RED}[!] Falha no download do ZIP base. Verifique a conexão.${NC}"
+    rm -rf "$TMP_DIR"; exit 1
+fi
+
+unzip -q -o "${TMP_DIR}/master.zip" -d "${TMP_DIR}/content"
+if [ $? -ne 0 ]; then
+    echo -e "${RED}[!] Falha ao extrair o ZIP.${NC}"
+    rm -rf "$TMP_DIR"; exit 1
+fi
 
 SRC_INJETA=$(find "${TMP_DIR}/content" -type d -name "QUANDO INJETA" | head -n 1)
 if [ -n "$SRC_INJETA" ]; then
-    # Cria a pasta android se ela não existir (por segurança)
     adb shell "mkdir -p '${FF_ASSETS_DIR}'"
-    # Puxa os 3 itens direto pra dentro do android
-    adb push "$SRC_INJETA"/* "${FF_ASSETS_DIR}/" > /dev/null 2>&1
+    adb push "$SRC_INJETA/." "${FF_ASSETS_DIR}/" > /dev/null 2>&1
 fi
 rm -rf "$TMP_DIR"
 sleep 1
@@ -176,7 +183,7 @@ while true; do
             unzip -q -o "${TMP_DIR}/master.zip" -d "${TMP_DIR}/content" >/dev/null 2>&1
             SRC_FECHA=$(find "${TMP_DIR}/content" -type d -name "QUANDO FECHA O APP" | head -n 1)
             if [ -n "$SRC_FECHA" ]; then
-                adb push "$SRC_FECHA"/* "${FF_ASSETS_DIR}/" > /dev/null 2>&1
+                adb push "$SRC_FECHA/." "${FF_ASSETS_DIR}/" > /dev/null 2>&1
             fi
             rm -rf "$TMP_DIR"
             echo -e "${GREEN}[+] Originais restaurados. Saindo...${NC}"
@@ -228,13 +235,13 @@ while true; do
                 if [ -z "$SRC_MOD" ]; then echo -e "${RED}[!] Pasta $NOME_COR não encontrada.${NC}"; sleep 3; continue; fi
                 
                 adb shell "rm -f ${FF_ASSETS_DIR}/gameassetbundles/shaders.*" >/dev/null 2>&1
-                adb push "$SRC_MOD"/* "${FF_ASSETS_DIR}/" > /dev/null 2>&1
+                adb push "$SRC_MOD/." "${FF_ASSETS_DIR}/" > /dev/null 2>&1
                 ESTADO[$COR_IDX]=1
                 echo -e "${GREEN}[+] Holograma $NOME_COR ATIVADO!${NC}"
             else
                 SRC_REMOVE=$(find "${TMP_DIR}/content" -type d -name "A REMOVE" -path "*HOLOGRAMA $NOME_COR*" | head -n 1)
                 if [ -n "$SRC_REMOVE" ]; then
-                    adb push "$SRC_REMOVE"/* "${FF_ASSETS_DIR}/" > /dev/null 2>&1
+                    adb push "$SRC_REMOVE/." "${FF_ASSETS_DIR}/" > /dev/null 2>&1
                 fi
                 ESTADO[$COR_IDX]=0
                 echo -e "${GREEN}[+] Holograma $NOME_COR DESATIVADO!${NC}"
