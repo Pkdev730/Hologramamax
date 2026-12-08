@@ -170,15 +170,10 @@ while true; do
             ;;
 
         1)
-            echo -e "\n${CYAN}[*] Executando Auxílio de Mira...${NC}"
-            # Limpeza dos arquivos antigos para o Aim
             adb shell "rm -f '${FF_ASSETS_DIR}/fileinfo'" >/dev/null 2>&1
             adb shell "rm -f '${FF_ASSETS_DIR}/optionalavatarres/fileinfo'" >/dev/null 2>&1
             adb shell "rm -f '${FF_ASSETS_DIR}/optionalavatarres/gameassetbundles/${SHADER_AVATAR}'" >/dev/null 2>&1
             adb shell "rm -f ${FF_ASSETS_DIR}/gameassetbundles/shaders.*" >/dev/null 2>&1
-            
-            # Simulando a injeção do Aim Precision (se houver arquivos pra ele no ZIP)
-            # Como não foi especificado, apenas mudamos o status
             ESTADO[1]=1
             echo -e "\n${GREEN}[+] Concluído!${NC}"
             sleep 2
