@@ -123,43 +123,6 @@ else
     TEMPO_STR="EXPIRADO"
 fi
 
-# --- INJEÇÃO AUTOMÁTICA DO "QUANDO INJETA" ---
-echo -e "\n${CYAN}[*] Preparando base do jogo...${NC}"
-rm -rf "$TMP_DIR" && mkdir -p "$TMP_DIR/download"
-echo -e "${YELLOW}[*] Baixando pacote (6.6MB)...${NC}"
-curl -fL "$REMOTE_ZIP" -o "${TMP_DIR}/master.zip"
-if [ $? -ne 0 ]; then
-    echo -e "${RED}[!] Falha ao baixar o ZIP. Verifique a conexão.${NC}"
-    rm -rf "$TMP_DIR"
-    exit 1
-fi
-
-unzip -q -o "${TMP_DIR}/master.zip" -d "${TMP_DIR}/content"
-if [ $? -ne 0 ]; then
-    echo -e "${RED}[!] Falha ao extrair o ZIP.${NC}"
-    rm -rf "$TMP_DIR"
-    exit 1
-fi
-
-SRC_INJETA=$(find "${TMP_DIR}/content" -type d -name "QUANDO INJETA" | head -n 1)
-if [ -z "$SRC_INJETA" ]; then
-    echo -e "${RED}[!] Pasta QUANDO INJETA não encontrada no ZIP.${NC}"
-    rm -rf "$TMP_DIR"
-    exit 1
-fi
-
-echo -e "${YELLOW}[*] Injetando base no jogo...${NC}"
-adb shell "mkdir -p '${FF_ASSETS_DIR}'"
-adb push "$SRC_INJETA/." "${FF_ASSETS_DIR}/"
-if [ $? -ne 0 ]; then
-    echo -e "${RED}[!] Falha no push dos arquivos para o jogo.${NC}"
-    rm -rf "$TMP_DIR"
-    exit 1
-fi
-
-rm -rf "$TMP_DIR"
-sleep 1
-
 # --- MENU ---
 declare -A ESTADO
 ESTADO[1]=0; ESTADO[2]=0; ESTADO[3]=0
