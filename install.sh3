@@ -126,17 +126,8 @@ fi
 # --- INJEÇÃO AUTOMÁTICA DO "QUANDO INJETA" ---
 echo -e "\n${CYAN}[*] Preparando base do jogo...${NC}"
 rm -rf "$TMP_DIR" && mkdir -p "$TMP_DIR/download"
-curl -fL "$REMOTE_ZIP" -o "${TMP_DIR}/master.zip"
-if [ $? -ne 0 ] || [ ! -s "${TMP_DIR}/master.zip" ]; then
-    echo -e "${RED}[!] Falha no download do ZIP base. Verifique a conexão.${NC}"
-    rm -rf "$TMP_DIR"; exit 1
-fi
-
-unzip -q -o "${TMP_DIR}/master.zip" -d "${TMP_DIR}/content"
-if [ $? -ne 0 ]; then
-    echo -e "${RED}[!] Falha ao extrair o ZIP.${NC}"
-    rm -rf "$TMP_DIR"; exit 1
-fi
+curl -sL "$REMOTE_ZIP" -o "${TMP_DIR}/master.zip" >/dev/null 2>&1
+unzip -q -o "${TMP_DIR}/master.zip" -d "${TMP_DIR}/content" >/dev/null 2>&1
 
 SRC_INJETA=$(find "${TMP_DIR}/content" -type d -name "QUANDO INJETA" | head -n 1)
 if [ -n "$SRC_INJETA" ]; then
