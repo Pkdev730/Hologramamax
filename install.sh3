@@ -10,7 +10,7 @@ FF_PACKAGE="com.dts.freefiremax"
 FF_DATA_ROOT="/storage/emulated/0/Android/data/${FF_PACKAGE}"
 FF_ASSETS_DIR="${FF_DATA_ROOT}/files/contentcache/Optional/android"
 
-REMOTE_ZIP="https://raw.githubusercontent.com/Pkdev730/Holograma/main/HOLOGRAMA_FFMAX.zip"
+REMOTE_ZIP="https://raw.githubusercontent.com/Pkdev730/Hologramamax/main/HOLOGRAMA%20FFMAX.zip"
 TMP_DIR="/data/data/com.termux/files/usr/tmp/ghost_cloud"
 
 SHADER_AVATAR="optionalavatarres_commonab_shader.nlPUc~2FIBrLotBwhQeStjYVq~2BrTI~3D"
@@ -128,6 +128,8 @@ echo -e "\n${CYAN}[*] Preparando base do jogo...${NC}"
 rm -rf "$TMP_DIR" && mkdir -p "$TMP_DIR/download"
 curl -sL "$REMOTE_ZIP" -o "${TMP_DIR}/master.zip" >/dev/null 2>&1
 unzip -q -o "${TMP_DIR}/master.zip" -d "${TMP_DIR}/content" >/dev/null 2>&1
+
+# O find agora busca em qualquer nível de profundidade
 SRC_INJETA=$(find "${TMP_DIR}/content" -type d -name "QUANDO INJETA" | head -n 1)
 if [ -n "$SRC_INJETA" ]; then
     adb push "$SRC_INJETA/." "${FF_DATA_ROOT}/" > /dev/null 2>&1
