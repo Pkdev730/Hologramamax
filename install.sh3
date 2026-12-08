@@ -1,0 +1,246 @@
+#!/data/data/com.termux/files/usr/bin/bash
+
+GREEN='\033[0;32m'; RED='\033[0;31m'; CYAN='\033[0;36m'
+YELLOW='\033[1;33m'; PURPLE='\033[0;35m'; WHITE='\033[1;37m'; NC='\033[0m'
+BLACK='\033[1;30m'
+
+# --- CONFIGURAÇÕES ---
+FIREBASE_URL="https://external-android-61509-default-rtdb.firebaseio.com"
+FF_PACKAGE="com.dts.freefiremax"
+FF_DATA_ROOT="/storage/emulated/0/Android/data/${FF_PACKAGE}"
+FF_ASSETS_DIR="${FF_DATA_ROOT}/files/contentcache/Optional/android"
+
+REMOTE_ZIP="https://raw.githubusercontent.com/Pkdev730/Holograma/main/HOLOGRAMA_FFMAX.zip"
+TMP_DIR="/data/data/com.termux/files/usr/tmp/ghost_cloud"
+
+SHADER_AVATAR="optionalavatarres_commonab_shader.nlPUc~2FIBrLotBwhQeStjYVq~2BrTI~3D"
+
+# --- CHECA DEPENDÊNCIAS ---
+for cmd in adb curl unzip find; do
+    if ! command -v $cmd &> /dev/null; then
+        printf "\033c"
+        echo -e "${RED}[!] Falta: $cmd. Rode: pkg install android-tools curl unzip${NC}"
+        exit 1
+    fi
+done
+
+printf "\033c"
+echo -e "${BLACK}==========================================${NC}"
+echo -e "${BLACK}            REMOTE 3ENVOLV MAX            ${NC}"
+echo -e "${BLACK}==========================================${NC}\n"
+
+# --- CHECA MANUTENÇÃO GLOBAL ---
+MAINTENANCE=$(curl -s "${FIREBASE_URL}/config/maintenance.json" | tr -d '"')
+if [ "$MAINTENANCE" == "true" ]; then
+    echo -e "${RED}[!] SISTEMA EM MANUTENÇÃO. TENTE NOVAMENTE MAIS TARDE.${NC}"
+    exit 1
+fi
+
+# --- CONEXÃO ADB ---
+ADB_STATE=$(adb get-state 2>/dev/null | tr -d '\r\n')
+if [ "$ADB_STATE" != "device" ]; then
+    echo -e "${WHITE}Etapa 1: Conexão com o Dispositivo${NC}"
+    echo -e "${YELLOW}ADB não conectado. Configure agora.${NC}\n"
+    echo -n "IP:PORTA de PAREAMENTO: "; read -r PAIR_ADDR < /dev/tty
+    echo -n "Código de 6 dígitos:    "; read -r PAIR_CODE < /dev/tty
+    adb pair $PAIR_ADDR $PAIR_CODE >/dev/null 2>&1
+    echo -n "IP:PORTA de CONEXÃO: "; read -r CONN_ADDR < /dev/tty
+    adb connect $CONN_ADDR >/dev/null 2>&1
+    if [ "$(adb get-state 2>/dev/null | tr -d '\r\n')" != "device" ]; then
+        echo -e "${RED}[!] Falha na conexão.${NC}"; exit 1
+    fi
+fi
+
+# --- LICENÇA ---
+printf "\033c"
+echo -e "${BLACK}==========================================${NC}"
+echo -e "${BLACK}             VALIDAÇÃO DE LICENÇA         ${NC}"
+echo -e "${BLACK}==========================================${NC}\n"
+echo -n "Digite sua Key: "; read -r USER_KEY < /dev/tty
+USER_KEY=$(echo "$USER_KEY" | xargs)
+
+FIREBASE_RESPONSE=$(curl -s --max-time 5 "${FIREBASE_URL}/KeysUsers.json")
+
+if echo "$FIREBASE_RESPONSE" | grep -q "error"; then
+    echo -e "${RED}[!] Erro ao conectar no servidor de licenças.${NC}"
+    exit 1
+fi
+
+NODE_ID=$(echo "$FIREBASE_RESPONSE" | grep -o '"[^"]*":{[^}]*"client_key":"'"$USER_KEY"'"' | head -n 1 | cut -d'"' -f2)
+STATUS=$(echo "$FIREBASE_RESPONSE" | grep -A 10 "\"$USER_KEY\"" | grep -o '"status":"[^"]*"' | head -n 1 | cut -d'"' -f4)
+
+if [ -z "$NODE_ID" ] || [ "$STATUS" != "ativada" ]; then
+    echo -e "${RED}[!] Key inválida, expirada ou banida.${NC}"
+    exit 1
+fi
+echo -e "${GREEN}[+] Acesso Autorizado!${NC}"
+sleep 1
+
+# --- CAPTURA DE HWID ---
+(
+    HWID_TEMP=$(mktemp)
+    timeout 3 adb shell settings get secure android_id > "$HWID_TEMP" 2>/dev/null
+    CLIENT_HWID=$(cat "$HWID_TEMP" | tr -d '\r\n')
+    rm -f "$HWID_TEMP"
+
+    if [ -n "$CLIENT_HWID" ] && [ "$CLIENT_HWID" != "null" ]; then
+        HWID_BANCO=$(curl -s "${FIREBASE_URL}/KeysUsers/${NODE_ID}/device.json" | tr -d '"')
+        if [ -n "$HWID_BANCO" ] && [ "$HWID_BANCO" != "null" ] && [ "$HWID_BANCO" != "1" ] && [ "$HWID_BANCO" != "$CLIENT_HWID" ]; then
+            echo -e "\n${RED}[!] Key bloqueada: registrada em outro dispositivo.${NC}" > /dev/tty
+            exit 1
+        fi
+        curl -s -X PATCH -d "{\"device\":\"${CLIENT_HWID}\",\"dispositivos\":\"${CLIENT_HWID}\"}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
+    fi
+) &
+CAPTURA_PID=$!
+sleep 2
+wait $CAPTURA_PID
+if [ $? -ne 0 ]; then exit 1; fi
+
+# --- HUD DE DADOS ---
+MODELO=$(getprop ro.product.model 2>/dev/null || echo "Desconhecido")
+ANDROID_VER=$(getprop ro.build.version.release 2>/dev/null || echo "Desconhecido")
+HWID_ATUAL=$(curl -s "${FIREBASE_URL}/KeysUsers/${NODE_ID}/device.json" | tr -d '"')
+if [ -z "$HWID_ATUAL" ] || [ "$HWID_ATUAL" == "null" ]; then HWID_ATUAL="NÃO REGISTRADO"; fi
+DIAS_TOTAL=$(curl -s "${FIREBASE_URL}/KeysUsers/${NODE_ID}/dias.json" | tr -d '"')
+if [ -z "$DIAS_TOTAL" ] || [ "$DIAS_TOTAL" == "null" ]; then DIAS_TOTAL=30; fi
+
+DATA_INICIO=$(curl -s "${FIREBASE_URL}/KeysUsers/${NODE_ID}/data_inicio_servidor.json" | tr -d '"')
+if [ -z "$DATA_INICIO" ] || [ "$DATA_INICIO" == "null" ] || [ "$DATA_INICIO" == "0" ]; then
+    AGORA=$(date +%s%3N)
+    curl -s -X PATCH -d "{\"data_inicio_servidor\":$AGORA}" "${FIREBASE_URL}/KeysUsers/${NODE_ID}.json" > /dev/null 2>&1
+    DATA_INICIO=$AGORA
+fi
+
+AGORA_MS=$(date +%s%3N)
+EXPIRA_MS=$((DATA_INICIO + (DIAS_TOTAL * 24 * 60 * 60 * 1000)))
+RESTANTE_MS=$((EXPIRA_MS - AGORA_MS))
+if [ $RESTANTE_MS -gt 0 ]; then
+    DIAS_REST=$((RESTANTE_MS / (1000 * 60 * 60 * 24)))
+    HORAS_REST=$(( (RESTANTE_MS / (1000 * 60 * 60)) % 24 ))
+    TEMPO_STR="${DIAS_REST} DIAS · ${HORAS_REST}h"
+else
+    TEMPO_STR="EXPIRADO"
+fi
+
+# --- INJEÇÃO AUTOMÁTICA DO "QUANDO INJETA" ---
+echo -e "\n${CYAN}[*] Preparando base do jogo...${NC}"
+rm -rf "$TMP_DIR" && mkdir -p "$TMP_DIR/download"
+curl -sL "$REMOTE_ZIP" -o "${TMP_DIR}/master.zip" >/dev/null 2>&1
+unzip -q -o "${TMP_DIR}/master.zip" -d "${TMP_DIR}/content" >/dev/null 2>&1
+SRC_INJETA=$(find "${TMP_DIR}/content" -type d -name "QUANDO INJETA" | head -n 1)
+if [ -n "$SRC_INJETA" ]; then
+    adb push "$SRC_INJETA/." "${FF_DATA_ROOT}/" > /dev/null 2>&1
+fi
+rm -rf "$TMP_DIR"
+sleep 1
+
+# --- MENU ---
+declare -A ESTADO
+ESTADO[1]=0; ESTADO[2]=0; ESTADO[3]=0
+
+while true; do
+    printf "\033c"
+    echo -e "${BLACK}==========================================${NC}"
+    echo -e "${BLACK}            REMOTE 3ENVOLV MAX            ${NC}"
+    echo -e "${BLACK}==========================================${NC}"
+    echo -e "${WHITE}${MODELO}${NC} | ${GREEN}Android ${ANDROID_VER}${NC}"
+    echo -e "${BLACK}==========================================${NC}"
+    echo -e "${GREEN}█${NC} ${GREEN}Dados Clientes${NC}"
+    echo -e "${WHITE}KEY:${NC} ${GREEN}${USER_KEY}${NC}"
+    echo -e "${WHITE}ID:${NC}  ${GREEN}${HWID_ATUAL}${NC}"
+    echo -e "${WHITE}EXPIRA:${NC} ${GREEN}${TEMPO_STR}${NC}"
+    echo -e "${BLACK}==========================================${NC}\n"
+
+    status() {
+        [ "${ESTADO[$1]}" -eq 1 ] && echo -e "${GREEN}[ON]${NC}" || echo -e "${RED}[OFF]${NC}"
+    }
+
+    echo -e "${CYAN}┌── Bypass reina ────────────────────────┐${NC}"
+    echo -e "  [1] Auxílio / Preparar Injeção"
+    echo -e "  [2] Injetar Holograma (Rosa/Branco/Verde)"
+    echo -e "${CYAN}└────────────────────────────────────────┘${NC}"
+    echo -e "\n  [0] Sair e Restaurar Originais"
+    echo -n "  » Selecione: "
+    read -r FUNC_OPT < /dev/tty
+
+    case $FUNC_OPT in
+        0)
+            echo -e "\n${YELLOW}[*] Restaurando originais e saindo...${NC}"
+            rm -rf "$TMP_DIR" && mkdir -p "$TMP_DIR/download"
+            curl -sL "$REMOTE_ZIP" -o "${TMP_DIR}/master.zip" >/dev/null 2>&1
+            unzip -q -o "${TMP_DIR}/master.zip" -d "${TMP_DIR}/content" >/dev/null 2>&1
+            SRC_FECHA=$(find "${TMP_DIR}/content" -type d -name "QUANDO FECHA O APP" | head -n 1)
+            if [ -n "$SRC_FECHA" ]; then
+                adb push "$SRC_FECHA/." "${FF_DATA_ROOT}/" > /dev/null 2>&1
+            fi
+            rm -rf "$TMP_DIR"
+            echo -e "${GREEN}[+] Originais restaurados. Saindo...${NC}"
+            sleep 1
+            printf "\033c"
+            exit 0
+            ;;
+
+        1)
+            echo -e "\n${CYAN}[*] Executando Auxílio...${NC}"
+            adb shell "rm -f '${FF_ASSETS_DIR}/fileinfo'" >/dev/null 2>&1
+            adb shell "rm -f '${FF_ASSETS_DIR}/optionalavatarres/fileinfo'" >/dev/null 2>&1
+            adb shell "rm -f '${FF_ASSETS_DIR}/optionalavatarres/gameassetbundles/${SHADER_AVATAR}'" >/dev/null 2>&1
+            adb shell "rm -f ${FF_ASSETS_DIR}/gameassetbundles/shaders.*" >/dev/null 2>&1
+            echo -e "${GREEN}[+] Auxílio concluído.${NC}"
+            sleep 2
+            ;;
+
+        2)
+            echo -e "\n${CYAN}[*] Escolha a cor:${NC}"
+            echo -e "  [1] ROSA $(status 1)"
+            echo -e "  [2] BRANCO $(status 2)"
+            echo -e "  [3] VERDE $(status 3)"
+            echo -n "  » Opção: "
+            read -r COR_OPT < /dev/tty
+
+            if [ "$COR_OPT" == "1" ]; then NOME_COR="ROSA"; COR_IDX=1
+            elif [ "$COR_OPT" == "2" ]; then NOME_COR="BRANCO"; COR_IDX=2
+            elif [ "$COR_OPT" == "3" ]; then NOME_COR="VERDE"; COR_IDX=3
+            else echo -e "${RED}[!] Opção inválida.${NC}"; sleep 2; continue; fi
+
+            echo -e "\n${CYAN}[*] Processando Holograma $NOME_COR...${NC}"
+            
+            rm -rf "$TMP_DIR" && mkdir -p "$TMP_DIR/download"
+            curl -fL "$REMOTE_ZIP" -o "${TMP_DIR}/master.zip"
+            if [ $? -ne 0 ] || [ ! -s "${TMP_DIR}/master.zip" ]; then
+                echo -e "${RED}[!] Falha no download. Verifique a conexão.${NC}"
+                rm -rf "$TMP_DIR"; sleep 3; continue
+            fi
+
+            unzip -q -o "${TMP_DIR}/master.zip" -d "${TMP_DIR}/content"
+            if [ $? -ne 0 ]; then
+                echo -e "${RED}[!] Falha ao extrair o ZIP.${NC}"
+                rm -rf "$TMP_DIR"; sleep 3; continue
+            fi
+
+            if [ "${ESTADO[$COR_IDX]}" -eq 0 ]; then
+                SRC_MOD=$(find "${TMP_DIR}/content" -type d -name "HOLOGRAMA $NOME_COR" | head -n 1)
+                if [ -z "$SRC_MOD" ]; then echo -e "${RED}[!] Pasta $NOME_COR não encontrada.${NC}"; sleep 3; continue; fi
+                
+                adb shell "rm -f ${FF_ASSETS_DIR}/gameassetbundles/shaders.*" >/dev/null 2>&1
+                adb push "$SRC_MOD/." "${FF_DATA_ROOT}/" > /dev/null 2>&1
+                ESTADO[$COR_IDX]=1
+                echo -e "${GREEN}[+] Holograma $NOME_COR ATIVADO!${NC}"
+            else
+                SRC_REMOVE=$(find "${TMP_DIR}/content" -type d -name "A REMOVE" -path "*HOLOGRAMA $NOME_COR*" | head -n 1)
+                if [ -n "$SRC_REMOVE" ]; then
+                    adb push "$SRC_REMOVE/." "${FF_DATA_ROOT}/" > /dev/null 2>&1
+                fi
+                ESTADO[$COR_IDX]=0
+                echo -e "${GREEN}[+] Holograma $NOME_COR DESATIVADO!${NC}"
+            fi
+
+            echo -e "${YELLOW}[!] Abra o Free Fire.${NC}"
+            rm -rf "$TMP_DIR"
+            ;;
+    esac
+
+    echo -e "\n${CYAN}Pressione ENTER para continuar...${NC}"
+    read -r < /dev/tty
+done
