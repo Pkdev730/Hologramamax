@@ -151,7 +151,7 @@ while true; do
     echo -e "  [4] HOLOGRAMA BRANCO $(status 4)"
     echo -e "  [5] BYPASS PROTEÇÃO $(status 5)"
     echo -e "${CYAN}└────────────────────────────────────────┘${NC}"
-    echo -e "\n  [0] Sair e Restaurar Originais"
+    echo -e "\n  [0] Sair do painel"
     echo -n "  » Selecione: "
     read -r FUNC_OPT < /dev/tty
 
